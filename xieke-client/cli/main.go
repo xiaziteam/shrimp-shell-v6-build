@@ -25,6 +25,10 @@ const usage = `虾壳 xieke %s —— 跨平台代理内核（start/stop/switch/
   xieke probe                    验出口：国外要换 IP，国内要还是本机直连
   xieke preflight                体检，退出码非 0 = 有硬失败
   xieke selfcheck                只读体检：内核/出口/发条/PAC 四层（含 PAC 端口漂移）
+  xieke activate <激活码> [--server URL]
+                                 激活：换 uuid + 写本机（api_key 只此一份，0600 不外传）
+  xieke heartbeat [--server URL] 向账号服务报一次心跳（设备在线由服务端会话表判定）
+  xieke refresh [--server URL]   换一份新的隧道配置（uuid 轮换后用）
   xieke mesh status               只读探测 Tailscale，输出 JSON
   xieke mesh plan [flags]        只读生成 mesh 路由建议，绝不改路由或 Xray 配置
   xieke rebind [--to <新IP>]     验"域名固定+IP可变"链路；--to 只探测不改 A 记录
@@ -58,6 +62,16 @@ func run(args []string) error {
 	}
 	if name == "mesh" {
 		return cmdMesh(rest, mesh.ExecRunner{Timeout: 10 * time.Second}, os.Stdout)
+	}
+	// 激活相关命令自带 --server 参数，不能走通用 flag 解析（会因未知 flag 报错），
+	// 所以在 fs.Parse 之前单独分发。
+	switch name {
+	case "activate":
+		return cmdActivate(rest)
+	case "heartbeat":
+		return cmdHeartbeat(rest)
+	case "refresh":
+		return cmdRefresh(rest)
 	}
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
 	interval := &durationFlag{d: 180 * time.Second}
