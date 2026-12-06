@@ -16,6 +16,14 @@ export BINS="$ROOT/.build/bins"
 export OUTPUT_DIR="$ROOT/dist"
 mkdir -p "$OUTPUT_DIR"
 
+# 正控夹具：全假值，放在 runner 临时目录（不在仓内、不在待扫目录），
+# 只用来证明"凭证扫描器会响"；公共仓本来就没有真凭证可当正控。
+FAKE="${RUNNER_TEMP:-/tmp}/xieke-ci-fake-creds.json"
+printf '%s\n' '{"id":"00000000-0000-0000-0000-000000000000","publicKey":"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=","shortId":"abcdef12","CF_API_TOKEN":"FAKETOKEN000000000000"}' > "$FAKE"
+chmod 600 "$FAKE"
+export XIEKE_SCAN_TRUTH_FILE="$FAKE"
+export XIEKE_POS_CONTROL_FILE="$FAKE"
+
 version="$(tr -d '[:space:]' < xieke-client/VERSION)"
 echo "🦐 虾壳 $version — GitHub Actions 六端构建（$(date -u '+%Y-%m-%d %H:%M:%SZ')）"
 
