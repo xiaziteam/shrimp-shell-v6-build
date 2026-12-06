@@ -243,6 +243,35 @@ func applyTunnelToLocal(t tunnelConfig) error {
 	if err != nil {
 		return err
 	}
+	// RenderConfig 默认按 Reality 出站渲染（V6 客户端整体假设 Reality）。
+	// 但服务端可能下发纯 VLESS 节点（没有 Reality 公钥），
+	// 这时必须把 security 降回 none 并去掉 realitySettings，
+	// 否则会生成「reality + 空 publicKey」的坏配置，xray 启不来 / 连不上。
+	if line.PublicKey == "" {
+		var doc map[string]any
+		if err := json.Unmarshal(b, &doc); err != nil {
+			return err
+		}
+		for _, o := range doc["outbounds"].([]any) {
+			om, ok := o.(map[string]any)
+			if !ok {
+				continue
+			}
+			if t, _ := om["tag"].(string); t != "proxy" {
+				continue
+			}
+			ss, ok := om["streamSettings"].(map[string]any)
+			if !ok {
+				continue
+			}
+			ss["security"] = "none"
+			delete(ss, "realitySettings")
+		}
+		b, err = json.MarshalIndent(doc, "", "  ")
+		if err != nil {
+			return err
+		}
+	}
 	if err := writeConfigAtomic(b); err != nil {
 		return err
 	}

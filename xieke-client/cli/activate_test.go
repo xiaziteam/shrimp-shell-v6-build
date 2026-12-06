@@ -234,3 +234,82 @@ func TestHeartbeatRequiresActivation(t *testing.T) {
 		t.Errorf("错误信息应提示先激活，实际：%v", err)
 	}
 }
+
+// TestApplyTunnelPlainVLESSDowngradesReality：服务端下发纯 VLESS 节点（无 Reality 公钥）时，
+// 生成的配置必须把 security 降回 none 并去掉 realitySettings。
+//
+// 真实故障（2026-12-06 部署手册逐字验证时发现）：RenderConfig 默认按 Reality 渲染，
+// 于是 activate 产出「reality + 空 publicKey + serverName=example.invalid」的坏配置 ——
+// xray 起不来或连不上。这条守住降级逻辑。
+func TestApplyTunnelPlainVLESSDowngradesReality(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("XIEKE_DIR", dir)
+
+	tunnel := tunnelConfig{Server: "154.36.187.208:20443", UUID: "11111111-2222-3333-4444-555555555555"}
+	if err := applyTunnelToLocal(tunnel); err != nil {
+		t.Fatalf("applyTunnelToLocal 失败：%v", err)
+	}
+	b, err := os.ReadFile(filepath.Join(dir, "config.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		Outbounds []struct {
+			Tag            string         `json:"tag"`
+			StreamSettings map[string]any `json:"streamSettings"`
+		} `json:"outbounds"`
+	}
+	if err := json.Unmarshal(b, &doc); err != nil {
+		t.Fatal(err)
+	}
+	var found bool
+	for _, o := range doc.Outbounds {
+		if o.Tag != "proxy" {
+			continue
+		}
+		found = true
+		if o.StreamSettings["security"] != "none" {
+			t.Errorf("纯 VLESS 节点 security 应为 none，实际 %v", o.StreamSettings["security"])
+		}
+		if _, ok := o.StreamSettings["realitySettings"]; ok {
+			t.Errorf("纯 VLESS 节点不该带 realitySettings：%v", o.StreamSettings)
+		}
+	}
+	if !found {
+		t.Fatal("config.json 里没有 proxy 出口")
+	}
+}
+
+// TestApplyTunnelRealityKeepsReality：有 Reality 公钥时必须保持 reality。
+func TestApplyTunnelRealityKeepsReality(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("XIEKE_DIR", dir)
+	tunnel := tunnelConfig{
+		Server:    "tokyo.locatenotify.online:443",
+		UUID:      "11111111-2222-3333-4444-555555555555",
+		SNI:       "www.cloudflare.com",
+		PublicKey: "hYf-sjRqrxll8SK-lxKuKHM7kwax2Ykzq7R4HPXHJDk",
+		ShortID:   "6ba85179e30d4fc2",
+	}
+	if err := applyTunnelToLocal(tunnel); err != nil {
+		t.Fatalf("applyTunnelToLocal 失败：%v", err)
+	}
+	b, _ := os.ReadFile(filepath.Join(dir, "config.json"))
+	var doc struct {
+		Outbounds []struct {
+			Tag            string         `json:"tag"`
+			StreamSettings map[string]any `json:"streamSettings"`
+		} `json:"outbounds"`
+	}
+	_ = json.Unmarshal(b, &doc)
+	for _, o := range doc.Outbounds {
+		if o.Tag == "proxy" {
+			if o.StreamSettings["security"] != "reality" {
+				t.Errorf("有公钥时 security 应为 reality，实际 %v", o.StreamSettings["security"])
+			}
+			if _, ok := o.StreamSettings["realitySettings"]; !ok {
+				t.Error("有公钥时必须保留 realitySettings")
+			}
+		}
+	}
+}
