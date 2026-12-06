@@ -177,8 +177,13 @@ trap 'rm -f "$SCAN"' EXIT
 : > "$SCAN"; chmod 600 "$SCAN"
 python3 - "$SCAN" << 'PY'
 import os, re, sys, pathlib
+paths = ["~/.xieke/shrimp-build.conf", "~/.xieke/config.json", "~/.xieke/shrimp-lines.json"]
+# 公共构建仓（GitHub Actions）本机没有真凭证可当正控，允许注入合成真值（假值，
+# 只用于证明扫描器会响；不入仓、不入产物、只放 runner 临时目录）。
+if os.environ.get("XIEKE_SCAN_TRUTH_FILE"):
+    paths.append(os.environ["XIEKE_SCAN_TRUTH_FILE"])
 out = []
-for p in ("~/.xieke/shrimp-build.conf", "~/.xieke/config.json", "~/.xieke/shrimp-lines.json"):
+for p in paths:
     f = pathlib.Path(os.path.expanduser(p))
     if not f.is_file():
         continue
