@@ -41,6 +41,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "Release $GITHUB_REF_NAME 已存在，跳过重复发版"
+            exit 0
+          fi
           gh release create "$GITHUB_REF_NAME" dist/* \
             --verify-tag --generate-notes \
             --title "虾壳 ${GITHUB_REF_NAME}（六端构建）" \
