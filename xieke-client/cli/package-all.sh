@@ -204,7 +204,9 @@ PY
 [ -s "$SCAN" ] || { echo "❌ 没拿到真值样本，扫描等于没做，不判通过"; exit 1; }
 
 # 正控：同样这批真值拿去扫**本机含凭证的文件**，必须命中，否则扫描器是坏的
-POS=$(grep -rIlF -f "$SCAN" "$HOME/.xieke/config.json" 2>/dev/null | wc -l | tr -d ' ')
+# 公共构建仓没有本机 config.json，正控目标可用 XIEKE_POS_CONTROL_FILE 指向夹具本身。
+POS_TARGET="${XIEKE_POS_CONTROL_FILE:-$HOME/.xieke/config.json}"
+POS=$(grep -rIlF -f "$SCAN" "$POS_TARGET" 2>/dev/null | wc -l | tr -d ' ')
 [ "$POS" -ge 1 ] || { echo "❌ 正控失败：连本机含凭证的 config.json 都扫不出来，扫描器不可信"; exit 1; }
 echo "   ✅ 正控：扫描器对本机凭证文件命中（$POS 个）"
 
