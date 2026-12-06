@@ -29,6 +29,11 @@ echo "🦐 虾壳 $version — GitHub Actions 六端构建（$(date -u '+%Y-%m-%
 
 bash xieke-client/cli/package-all.sh
 
-(cd "$OUTPUT_DIR" && sha256sum 虾壳-v*.tar.gz 虾壳-v*.zip > SHA256SUMS-all.txt)
+# Release 资产统一用 ASCII 文件名（gh 会把中文前缀剥掉，导致 "-v6.0.0-..." 这种坏名字）。
+(cd "$OUTPUT_DIR" && for f in 虾壳-${version}-*.tar.gz 虾壳-${version}-*.zip; do
+    [ -e "$f" ] || continue
+    mv "$f" "xieke-${f#虾壳-}"
+  done
+  sha256sum xieke-${version}-* > SHA256SUMS-all.txt)
 echo "--- dist ---"
 ls -lh "$OUTPUT_DIR"
