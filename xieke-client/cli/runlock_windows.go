@@ -21,8 +21,12 @@ const (
 	synchronize             = 0x00100000
 	infinite                = 0xFFFFFFFF
 
-	processSetQuota   = 0x0100
-	processTerminate  = 0x0001
+	processSetQuota  = 0x0100
+	processTerminate = 0x0001
+	// PROCESS_QUERY_LIMITED_INFORMATION：查询退出码所需的最小权限
+	processQueryLimitedInformation = 0x1000
+	// STILL_ACTIVE：GetExitCodeProcess 在进程仍存活时返回这个退出码
+	stillActive       = 259
 	jobObjectExtended = 9
 	// JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE：keeper 一死，xray 跟着死，
 	// 杜绝"锁已释放但 xray 还活着"的半死状态。
@@ -73,6 +77,7 @@ var (
 	procOpenProcess         = kernel32.NewProc("OpenProcess")
 	procWaitForSingleObject = kernel32.NewProc("WaitForSingleObject")
 	procCloseHandle         = kernel32.NewProc("CloseHandle")
+	procGetExitCodeProcess  = kernel32.NewProc("GetExitCodeProcess")
 	procCreateJobObjectW    = kernel32.NewProc("CreateJobObjectW")
 	procSetInformationJob   = kernel32.NewProc("SetInformationJobObject")
 	procAssignProcessToJob  = kernel32.NewProc("AssignProcessToJobObject")

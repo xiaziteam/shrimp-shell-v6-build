@@ -88,23 +88,29 @@ RB
         ;;
     windows)
         printf '@echo off\r\n"%%USERPROFILE%%\\.xieke\\xieke.exe" %%*\r\n' > "$d/虾壳.bat"
-        cat > "$d/install.bat" << 'BN'
-@echo off
-set SRC=%~dp0
-if not exist "%USERPROFILE%\.xieke" mkdir "%USERPROFILE%\.xieke"
-copy /Y "%SRC%xieke.exe"    "%USERPROFILE%\.xieke\xieke.exe"
-copy /Y "%SRC%xray.exe"     "%USERPROFILE%\.xieke\xray.exe"
-copy /Y "%SRC%wintun.dll"   "%USERPROFILE%\.xieke\wintun.dll"
-copy /Y "%SRC%geoip.dat"    "%USERPROFILE%\.xieke\geoip.dat"
-copy /Y "%SRC%geosite.dat"  "%USERPROFILE%\.xieke\geosite.dat"
-if not exist "%USERPROFILE%\.xieke\shrimp-endpoint.conf" copy /Y "%SRC%shrimp-endpoint.conf" "%USERPROFILE%\.xieke\"
-copy /Y "%SRC%shrimp-lines.example.json" "%USERPROFILE%\.xieke\shrimp-lines.example.json"
-copy /Y "%SRC%config.example.json" "%USERPROFILE%\.xieke\config.example.json"
-echo.
-echo 装好了。线路凭证要自己填：
-echo   copy %USERPROFILE%\.xieke\shrimp-lines.example.json %USERPROFILE%\.xieke\shrimp-lines.json
-echo 然后 "%USERPROFILE%\.xieke\xieke.exe" list  /  use tokyo
-BN
+        # install.bat 必须是纯 ASCII + CRLF：
+        #   1) cmd.exe 只认 CRLF，LF 结尾会把相邻行粘成一条命令（真实故障：BAT_EXIT=1）
+        #   2) 批处理里的中文会被 GBK 代码页错解成乱码字节，破坏引号配对
+        #   3) 目标路径结尾的 \ 紧贴 " 会被 cmd 当作转义，把下一行吞掉 —— 故用 DIR\ 变量承接
+        printf '%s\r\n' \
+'@echo off' \
+'setlocal' \
+'set "SRC=%~dp0"' \
+'set "DIR=%USERPROFILE%\.xieke"' \
+'if not exist "%DIR%" mkdir "%DIR%"' \
+'copy /Y "%SRC%xieke.exe" "%DIR%\xieke.exe"' \
+'copy /Y "%SRC%xray.exe" "%DIR%\xray.exe"' \
+'copy /Y "%SRC%wintun.dll" "%DIR%\wintun.dll"' \
+'copy /Y "%SRC%geoip.dat" "%DIR%\geoip.dat"' \
+'copy /Y "%SRC%geosite.dat" "%DIR%\geosite.dat"' \
+'if not exist "%DIR%\shrimp-endpoint.conf" copy /Y "%SRC%shrimp-endpoint.conf" "%DIR%\shrimp-endpoint.conf"' \
+'copy /Y "%SRC%shrimp-lines.example.json" "%DIR%\shrimp-lines.example.json"' \
+'copy /Y "%SRC%config.example.json" "%DIR%\config.example.json"' \
+'echo.' \
+'echo Installed. Now fill in your line credentials:' \
+'echo   copy "%DIR%\shrimp-lines.example.json" "%DIR%\shrimp-lines.json"' \
+'echo Then run: "%DIR%\xieke.exe" list   /   use tokyo' \
+'endlocal' > "$d/install.bat"
         install_hint="双击 install.bat"
         run_hint='%USERPROFILE%\.xieke\xieke.exe list   →   ... use tokyo'
         ;;
@@ -172,11 +178,7 @@ trap 'rm -f "$SCAN"' EXIT
 python3 - "$SCAN" << 'PY'
 import os, re, sys, pathlib
 out = []
-paths = ["~/.xieke/shrimp-build.conf", "~/.xieke/config.json", "~/.xieke/shrimp-lines.json"]
-# 公共构建仓没有本机凭证，允许注入合成真值（假值，仅用于证明扫描器会响）。
-if os.environ.get("XIEKE_SCAN_TRUTH_FILE"):
-    paths.append(os.environ["XIEKE_SCAN_TRUTH_FILE"])
-for p in paths:
+for p in ("~/.xieke/shrimp-build.conf", "~/.xieke/config.json", "~/.xieke/shrimp-lines.json"):
     f = pathlib.Path(os.path.expanduser(p))
     if not f.is_file():
         continue
@@ -197,8 +199,7 @@ PY
 [ -s "$SCAN" ] || { echo "❌ 没拿到真值样本，扫描等于没做，不判通过"; exit 1; }
 
 # 正控：同样这批真值拿去扫**本机含凭证的文件**，必须命中，否则扫描器是坏的
-POS_TARGET="${XIEKE_POS_CONTROL_FILE:-$HOME/.xieke/config.json}"
-POS=$(grep -rIlF -f "$SCAN" "$POS_TARGET" 2>/dev/null | wc -l | tr -d ' ')
+POS=$(grep -rIlF -f "$SCAN" "$HOME/.xieke/config.json" 2>/dev/null | wc -l | tr -d ' ')
 [ "$POS" -ge 1 ] || { echo "❌ 正控失败：连本机含凭证的 config.json 都扫不出来，扫描器不可信"; exit 1; }
 echo "   ✅ 正控：扫描器对本机凭证文件命中（$POS 个）"
 
