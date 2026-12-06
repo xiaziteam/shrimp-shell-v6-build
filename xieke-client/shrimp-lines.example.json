@@ -1,0 +1,42 @@
+{
+  "_说明": "复制成 ~/.xieke/shrimp-lines.json 后 chmod 600；真实凭证只留本机，不要提交进仓库、不要外传",
+  "_最简": "同一台节点换坐标（域名↔裸IP↔中继）只需 name/address/port，其余沿用当前节点",
+  "_跨节点": "🔴 另一台机器必须自带全套参数（uuid/flow/shortId/publicKey/serverName）。缺了会被拒绝切换：实测只写 address 切到第二台节点时，xray 用的是第一台的 uuid，-test 与端口启动全正常、出口却永远不通，看起来像'第二台是死的'；再切回第一台时又因为沿用了第二台的 uuid 而失败",
+  "_占位符": "下面 <...> 一律是占位符，必须换成真值才能切；没换之前 list 能看见它、use 会被 Require 挡下来",
+  "lines": [
+    {
+      "name": "tokyo",
+      "remark": "东京 VPS 直连（当前默认）",
+      "address": "tokyo.locatenotify.online",
+      "port": 443,
+      "uuid": "<该节点的 VLESS UUID>",
+      "flow": "xtls-rprx-vision",
+      "shortId": "<shortId>",
+      "publicKey": "<Reality 公钥>",
+      "serverName": "www.cloudflare.com"
+    },
+    {
+      "name": "ipdirect",
+      "remark": "同一节点的裸 IP 坐标：本机 DNS / DoH 全挂时的兜底",
+      "address": "167.179.94.252",
+      "port": 443
+    },
+    {
+      "name": "guizixia3",
+      "remark": "鬼子虾3号（与东京互为冗余的另一台节点，域名坐标）",
+      "address": "guizixia3.locatenotify.online",
+      "port": 443,
+      "uuid": "<该节点的 VLESS UUID>",
+      "flow": "xtls-rprx-vision",
+      "shortId": "<shortId>",
+      "publicKey": "<Reality 公钥>",
+      "serverName": "<服务端 serverNames 里的某一个>"
+    },
+    {
+      "name": "relay",
+      "remark": "例：经中继转发到同一节点，只改地址端口，不写任何密钥",
+      "address": "<中继地址>",
+      "port": 40001
+    }
+  ]
+}

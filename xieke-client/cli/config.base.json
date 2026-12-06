@@ -1,0 +1,166 @@
+{
+  "log": {
+    "loglevel": "warning"
+  },
+  "dns": {
+    "tag": "dns",
+    "queryStrategy": "UseIPv4",
+    "hosts": {
+      "dns.alidns.com": "223.5.5.5",
+      "cloudflare-dns.com": "1.1.1.1",
+      "dns.google": "8.8.8.8"
+    },
+    "servers": [
+      {
+        "address": "https://dns.alidns.com/dns-query",
+        "domains": [
+          "geosite:cn"
+        ],
+        "expectIPs": [
+          "geoip:cn"
+        ]
+      },
+      "https://1.1.1.1/dns-query"
+    ]
+  },
+  "inbounds": [
+    {
+      "tag": "socks5-in",
+      "port": 1080,
+      "listen": "127.0.0.1",
+      "protocol": "socks",
+      "settings": {
+        "auth": "noaccounts",
+        "udp": true
+      }
+    },
+    {
+      "tag": "http-in",
+      "port": 1081,
+      "listen": "127.0.0.1",
+      "protocol": "http",
+      "settings": {}
+    }
+  ],
+  "sniffing": {
+    "enabled": true,
+    "destOverride": [
+      "http",
+      "tls"
+    ]
+  },
+  "routing": {
+    "domainStrategy": "IPOnDemand",
+    "domainMatcher": "hybrid",
+    "rules": [
+      {
+        "type": "field",
+        "ip": [
+          "geoip:private"
+        ],
+        "outboundTag": "direct"
+      },
+      {
+        "type": "field",
+        "domain": [
+          "geosite:private"
+        ],
+        "outboundTag": "direct"
+      },
+      {
+        "type": "field",
+        "protocol": [
+          "bittorrent"
+        ],
+        "outboundTag": "block"
+      },
+      {
+        "type": "field",
+        "network": "udp",
+        "port": "443",
+        "outboundTag": "block"
+      },
+      {
+        "type": "field",
+        "domain": [
+          "geosite:cn",
+          "domain:baidu.com",
+          "domain:qq.com",
+          "domain:tencent.com",
+          "domain:weixin.qq.com",
+          "domain:wechat.com",
+          "domain:aliyun.com",
+          "domain:alicdn.com",
+          "domain:taobao.com",
+          "domain:jd.com",
+          "domain:volces.com",
+          "domain:volcengine.com",
+          "domain:doubao.com",
+          "domain:feishu.cn",
+          "domain:larksuite.com",
+          "domain:bilibili.com",
+          "domain:zhihu.com",
+          "domain:weibo.com",
+          "domain:163.com"
+        ],
+        "outboundTag": "direct"
+      },
+      {
+        "type": "field",
+        "ip": [
+          "geoip:cn"
+        ],
+        "outboundTag": "direct"
+      },
+      {
+        "type": "field",
+        "domain": [
+          "geosite:geolocation-!cn"
+        ],
+        "outboundTag": "proxy"
+      },
+      {
+        "type": "field",
+        "network": "tcp,udp",
+        "outboundTag": "proxy"
+      }
+    ]
+  },
+  "outbounds": [
+    {
+      "tag": "proxy",
+      "protocol": "vless",
+      "settings": {
+        "vnext": [
+          {
+            "address": "<PLACEHOLDER>",
+            "port": 0,
+            "users": [
+              {
+                "encryption": "none",
+                "id": "<PLACEHOLDER>"
+              }
+            ]
+          }
+        ]
+      },
+      "streamSettings": {
+        "network": "tcp",
+        "security": "reality",
+        "realitySettings": {
+          "fingerprint": "chrome"
+        }
+      }
+    },
+    {
+      "tag": "direct",
+      "protocol": "freedom",
+      "settings": {}
+    },
+    {
+      "tag": "block",
+      "protocol": "blackhole",
+      "settings": {}
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+name: V6 六端构建（公共仓·不烧本地额度）
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v6.*'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: 检出
+        uses: actions/checkout@v4
+
+      - name: Go 1.27
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.27'
+
+      - name: 下载并校验官方 Xray 六端资产
+        run: bash scripts/fetch-xray.sh
+
+      - name: 六端编译 + 打包 + 每包 SHA256SUMS
+        run: bash scripts/build-all.sh
+
+      - name: 上传六端产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: shrimp-v6-packages
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: 发 GitHub Release（仅打 v6.* tag 时）
+        if: startsWith(github.ref, 'refs/tags/v6.')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --verify-tag --generate-notes \
+            --title "虾壳 ${GITHUB_REF_NAME}（六端构建）" \
+            --notes "公共仓 GitHub Actions 构建；每包内附 SHA256SUMS.txt，根目录附 SHA256SUMS-all.txt。安卓为实验性，真机 A–E 未全过前不进默认下载。"
